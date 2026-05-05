@@ -2,7 +2,7 @@
 //  ContentView.swift
 //  Lab_03_OS_Security
 //
-//  Created by Daniil on 16.04.2026.
+//  Created by Daniil on 22.04.2026.
 //
 
 import SwiftUI
@@ -10,52 +10,66 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @StateObject private var viewModel = ContentViewModel()
+
+    @Query(sort: \StoredUser.createdAt, order: .reverse)
+    private var savedUsers: [StoredUser]
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
+        NavigationStack {
+            VStack(spacing: 16) {
+                Text("Лабораторная работа №3")
+                    .font(.title2)
+                    .bold()
+
+                Toggle("Включить MITM атаку", isOn: $viewModel.mitmEnabled)
+                    .padding(.horizontal)
+
+                Button("Загрузить") {
+                    Task {
+                        await viewModel.loadData(modelContext: modelContext)
                     }
                 }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
+                .buttonStyle(.borderedProminent)
+
+                Text(viewModel.statusText)
+                    .font(.headline)
+
+                Text(viewModel.tokenText)
+                    .font(.footnote)
+                    .padding(.horizontal)
+
+                ScrollView {
+                    Text(viewModel.outputText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
                 }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
+                .frame(maxHeight: 220)
+                .background(Color(.systemGray6))
+                .cornerRadius(12)
+                .padding(.horizontal)
+
+                Divider()
+
+                Text("История загрузок (SwiftData)")
+                    .font(.headline)
+
+                List(savedUsers) { user in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(user.name)
+                            .font(.headline)
+
+                        Text("Email: \(user.email)")
+                        Text("Username: \(user.username)")
+                        Text("Источник: \(user.isMalicious ? "MALICIOUS" : "REAL")")
+                        Text("Дата: \(user.createdAt.formatted(date: .abbreviated, time: .standard))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
-        } detail: {
-            Text("Select an item")
+            .padding()
+            .navigationTitle("MITM Demo")
         }
     }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
-        }
-    }
-}
-
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
